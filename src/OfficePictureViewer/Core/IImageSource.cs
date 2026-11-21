@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 namespace OfficePictureViewer
 {
@@ -49,8 +50,8 @@ namespace OfficePictureViewer
                 lock (Gate)
                 {
                     var dir = Settings.AppDataDir;
-                    System.IO.Directory.CreateDirectory(dir);
-                    File.AppendAllText(System.IO.Path.Combine(dir, "log.txt"),
+                    Directory.CreateDirectory(dir);
+                    File.AppendAllText(Path.Combine(dir, "log.txt"),
                         $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{level}] {msg}\n");
                 }
             }

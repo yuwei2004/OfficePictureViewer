@@ -71,12 +71,14 @@ namespace OfficePictureViewer
                     var anchor = blip.Ancestors<DocumentFormat.OpenXml.Drawing.Wordprocessing.Inline>()
                         .FirstOrDefault() as OpenXmlElement
                         ?? blip.Ancestors<DocumentFormat.OpenXml.Drawing.Wordprocessing.Anchor>().FirstOrDefault();
-                    var docPr = anchor?.GetFirstChild<DocumentFormat.OpenXml.Drawing.Wordprocessing.DocPr>()
-                        ?? anchor?.Descendants<DocumentFormat.OpenXml.Drawing.Wordprocessing.DocPr>().FirstOrDefault();
+                    // OpenXml SDK 3.x 中 <wp:docPr> 对应类名是 DocProperties（不是 DocPr）
+                    var docPr = anchor?.GetFirstChild<DocumentFormat.OpenXml.Drawing.Wordprocessing.DocProperties>()
+                        ?? anchor?.Descendants<DocumentFormat.OpenXml.Drawing.Wordprocessing.DocProperties>().FirstOrDefault();
                     if (docPr != null && string.Equals(docPr.Name?.Value, shapeName, StringComparison.OrdinalIgnoreCase))
                     {
-                        var val = blip.GetAttribute("embed", R.NamespaceName);
-                        return val?.Value;
+                        // Blip 对 r:embed 有强类型属性 Embed，避免原始属性 API 的版本差异
+                        var embed = blip.Embed;
+                        if (embed != null) return embed.Value;
                     }
                 }
                 return null;

@@ -8,7 +8,8 @@ namespace OfficePictureViewer
         private static Settings _instance = new();
         public static Settings Instance => _instance;
 
-        public const string AppDataDir =
+        // Path.Combine / Environment.GetFolderPath 是运行时表达式，const 不合法（CS0133），改 static readonly
+        public static readonly string AppDataDir =
             System.IO.Path.Combine(
                 System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),
                 "OfficePictureViewer");
