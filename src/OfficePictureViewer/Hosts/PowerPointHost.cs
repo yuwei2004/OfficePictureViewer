@@ -8,7 +8,7 @@ namespace OfficePictureViewer
     /// <summary>
     /// PowerPoint 宿主适配。PPT 对象模型没有双击事件（上游 issue #1 两年未解的原因），
     /// 方案：WindowSelectionChange 检测到图片被选中时，低开销登记"最近图片"；
-    /// 用户按 Ctrl+Shift+V 时对当前选中图片弹窗（WH_KEYBOARD 全局钩子，仅在 PPT 前台时响应）。
+    /// 用户按 Ctrl+Shift+V 时对当前选中图片弹窗（WH_KEYBOARD 线程钩子，仅在 PPT 前台时响应）。
     /// </summary>
     public static class PowerPointHost
     {
@@ -64,18 +64,25 @@ namespace OfficePictureViewer
 
         private static IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam)
         {
-            if (code >= 0 && wParam.ToInt32() == VK_V && NativeInterop.IsCtrlPressed())
+            if (code >= 0)
             {
-                // Shift 状态在 lParam 第 29 位
-                bool shift = (lParam.ToInt64() & 0x20000000) != 0;
-                if (shift) { /* Ctrl+Shift+V 组合中，Shift 标志仅用于组合判定 */ }
-                try
+                int lp = lParam.ToInt32();
+                bool freshKeyDown = (lp & 0x40000000) == 0   // bit30=上次状态：0 表示此前未按下
+                                 && (lp & 0x80000000) == 0;  // bit31=转换状态：0 表示按下而非抬起
+                bool ctrl = NativeInterop.IsCtrlPressed();
+                // Shift 状态在 lParam 第 29 位（bit29）
+                bool shift = (lp & 0x20000000) != 0;
+
+                if (wParam.ToInt32() == VK_V && freshKeyDown && ctrl && shift)
                 {
-                    ShowViewerForSelection();
-                }
-                catch (Exception ex)
-                {
-                    Logger.Error("PPT hotkey", ex);
+                    try
+                    {
+                        ShowViewerForSelection();
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Error("PPT hotkey", ex);
+                    }
                 }
             }
             return NativeInterop.CallNextHookEx(_hook, code, wParam, lParam);
@@ -83,6 +90,7 @@ namespace OfficePictureViewer
 
         private static void ShowViewerForSelection()
         {
+            if (!Settings.Instance.Enabled) return;
             if (_app?.ActiveWindow?.Selection?.Type != PpSelectionType.ppSelectionShapes) return;
             var provider = new PowerPointImageProvider(_app);
             List<ImageSourceInfo> images = provider.CollectFromSelection(_app.ActiveWindow.Selection);
