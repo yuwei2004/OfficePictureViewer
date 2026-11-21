@@ -4,6 +4,8 @@ on:
   push:
     branches: [ main ]
     tags: [ "v*" ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
@@ -22,17 +24,20 @@ jobs:
         run: dotnet build src/OfficePictureViewer/OfficePictureViewer.csproj -c Release -o artifacts
 
       # Authenticode 签名（自签证书，证书私钥存于 repo Secret；无 Secret 则跳过）
+      # 注意：secrets 上下文不能用于 step 级 if，改为脚本内判断
       - name: Sign assembly
-        if: ${{ secrets.CODESIGN_PFX != '' }}
         env:
           CODESIGN_PFX: ${{ secrets.CODESIGN_PFX }}
           CODESIGN_PASS: ${{ secrets.CODESIGN_PASS }}
         shell: pwsh
         run: |
+          if ([string]::IsNullOrEmpty($env:CODESIGN_PFX)) {
+            Write-Host "CODESIGN_PFX secret not set - skipping signing."
+            exit 0
+          }
           $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
           [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:CODESIGN_PFX))
-          $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2(
-            $pfxPath, $env:CODESIGN_PASS)
+          $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2($pfxPath, $env:CODESIGN_PASS)
           Set-AuthenticodeSignature -FilePath artifacts/OfficePictureViewer.dll `
             -Certificate $cert -TimestampServer "http://timestamp.digicert.com"
 
