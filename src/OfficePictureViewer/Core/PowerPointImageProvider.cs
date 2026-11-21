@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using DocumentFormat.OpenXml.Packaging;
-using Microsoft.Office.Core;
 using Microsoft.Office.Interop.PowerPoint;
+// using 命名空间不会导入命名空间名本身，PowerPoint.Shape 需要别名才能解析
+using PowerPoint = Microsoft.Office.Interop.PowerPoint;
 using PS = DocumentFormat.OpenXml.Presentation;
 
 namespace OfficePictureViewer
@@ -45,14 +46,14 @@ namespace OfficePictureViewer
             return result;
         }
 
+        // Office PIA 的 Microsoft.Office.Core 命名空间未随 interop NuGet 暴露，
+        // 这里直接与常量比较：msoPicture=13，msoLinkedPicture=10，msoPlaceholder=14
         private static bool IsPictureLike(PowerPoint.Shape shape)
         {
             try
             {
-                var t = shape.Type;
-                return t == MsoShapeType.msoPicture
-                    || t == MsoShapeType.msoLinkedPicture
-                    || t == MsoShapeType.msoPlaceholder;
+                int t = Convert.ToInt32(shape.Type);
+                return t == 13 || t == 10 || t == 14;
             }
             catch { return false; }
         }

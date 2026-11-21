@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using DocumentFormat.OpenXml.Packaging;
-using Microsoft.Office.Core;
 using Microsoft.Office.Interop.Excel;
 using DS = DocumentFormat.OpenXml.Drawing.Spreadsheet;
 
@@ -52,12 +51,14 @@ namespace OfficePictureViewer
             return result;
         }
 
+        // Office PIA 的 Microsoft.Office.Core 命名空间未随 interop NuGet 暴露，
+        // 这里直接与常量比较：msoPicture=13，msoLinkedPicture=10
         private static bool IsPicture(Shape shape)
         {
             try
             {
-                var t = shape.Type;
-                return t == MsoShapeType.msoPicture || t == MsoShapeType.msoLinkedPicture;
+                int t = Convert.ToInt32(shape.Type);
+                return t == 13 || t == 10;
             }
             catch { return false; }
         }
