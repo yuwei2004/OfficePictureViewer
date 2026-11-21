@@ -1,5 +1,7 @@
 # OfficePictureViewer v2.0
 
+[![Build and Release](https://github.com/yuwei2004/OfficePictureViewer/actions/workflows/ci.yml/badge.svg)](https://github.com/yuwei2004/OfficePictureViewer/actions/workflows/ci.yml)
+
 Office 桌面版图片原分辨率查看插件（COM 加载项架构）。Word / Excel / PowerPoint 三端支持：
 双击（或快捷键）查看文档内嵌图片的**原始字节**——不是重渲染的画面。
 
