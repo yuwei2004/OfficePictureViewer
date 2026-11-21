@@ -51,13 +51,14 @@ namespace OfficePictureViewer
             return result;
         }
 
-        // Office PIA 的 Microsoft.Office.Core 命名空间未随 interop NuGet 暴露，
-        // 这里直接与常量比较：msoPicture=13，msoLinkedPicture=10
+        // shape.Type 返回的 MsoShapeType 定义在 office PIA（CI/编译机未引用该程序集），
+        // 用 dynamic 绕开编译期类型解析，运行时与常量比较：msoPicture=13，msoLinkedPicture=10
         private static bool IsPicture(Shape shape)
         {
             try
             {
-                int t = Convert.ToInt32(shape.Type);
+                dynamic s = shape;
+                int t = Convert.ToInt32(s.Type);
                 return t == 13 || t == 10;
             }
             catch { return false; }
