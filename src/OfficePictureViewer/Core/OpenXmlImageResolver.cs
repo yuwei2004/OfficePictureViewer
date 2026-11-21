@@ -76,11 +76,9 @@ namespace OfficePictureViewer
                         ?? anchor?.Descendants<DocumentFormat.OpenXml.Drawing.Wordprocessing.DocProperties>().FirstOrDefault();
                     if (docPr != null && string.Equals(docPr.Name?.Value, shapeName, StringComparison.OrdinalIgnoreCase))
                     {
-                        // OpenXmlAttribute 是结构体，不能用 ?. ；先 HasAttribute 再取值
-                        if (blip.HasAttribute("embed", R.NamespaceName))
-                        {
-                            return blip.GetAttribute("embed", R.NamespaceName).Value;
-                        }
+                        // Blip 对 r:embed 有强类型属性 Embed，避免原始属性 API 的版本差异
+                        var embed = blip.Embed;
+                        if (embed != null) return embed.Value;
                     }
                 }
                 return null;
