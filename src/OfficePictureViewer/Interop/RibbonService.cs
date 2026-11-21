@@ -55,7 +55,7 @@ namespace OfficePictureViewer.Interop
         private static object Invoke(object target, string member)
         {
             return target.GetType().InvokeMember(member,
-                Reflection.BindingFlags.GetProperty | Reflection.BindingFlags.InvokeMethod,
+                System.Reflection.BindingFlags.GetProperty | System.Reflection.BindingFlags.InvokeMethod,
                 null, target, null);
         }
     }
