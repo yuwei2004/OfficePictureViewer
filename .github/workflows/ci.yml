@@ -1,0 +1,139 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release tag, e.g. v2.0.3 (leave empty to build only)"
+        required: false
+        default: ""
+
+# Release step needs GITHUB_TOKEN contents write (default is read-only)
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build
+        run: dotnet build src/OfficePictureViewer/OfficePictureViewer.csproj -c Release -o artifacts
+
+      # Authenticode signing (self-signed cert; private key stored in repo Secret; skipped when unset)
+      - name: Sign assembly
+        env:
+          CODESIGN_PFX: ${{ secrets.CODESIGN_PFX }}
+          CODESIGN_PASS: ${{ secrets.CODESIGN_PASS }}
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrEmpty($env:CODESIGN_PFX)) {
+            Write-Host "CODESIGN_PFX secret not set - skipping signing."
+            exit 0
+          }
+          $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:CODESIGN_PFX))
+          $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2($pfxPath, $env:CODESIGN_PASS)
+          Set-AuthenticodeSignature -FilePath artifacts/OfficePictureViewer.dll `
+            -Certificate $cert -TimestampServer "http://timestamp.digicert.com"
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          # Main assembly + all runtime deps (DocumentFormat.OpenXml); Office PIA is embedded (NoPIA)
+          Copy-Item artifacts/*.dll package/
+          Copy-Item installer/install.ps1 package/
+          Copy-Item installer/uninstall.ps1 package/
+          Copy-Item README.md package/
+          Compress-Archive -Path package/* -DestinationPath OfficePictureViewer.zip
+
+      # Resolve release tag from: tag push / workflow_dispatch version / commit message "[release vX.Y.Z]"
+      - name: Resolve release tag
+        id: reltag
+        shell: pwsh
+        env:
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          $tag = $null
+          if ("${{ github.ref_type }}" -eq 'tag') {
+            $tag = "${{ github.ref_name }}"
+          } elseif ("${{ github.event_name }}" -eq 'workflow_dispatch' -and "${{ inputs.version }}" -ne '') {
+            $tag = "${{ inputs.version }}"
+          } elseif ("${{ github.event_name }}" -eq 'push' -and $env:HEAD_MSG -match '\[release\s+(v[0-9]+(?:\.[0-9]+)+)\]') {
+            $tag = $Matches[1]
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          Write-Host "Resolved release tag: [$tag]"
+
+      - name: Release
+        if: steps.reltag.outputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.reltag.outputs.tag }}
+          name: ${{ steps.reltag.outputs.tag }}
+          body: |
+            **${{ steps.reltag.outputs.tag }}** — Word 桌面版图片原分辨率查看插件（COM 加载项，无需管理员安装，v3.0 起收敛 Word 单宿主）
+
+            ## 安装（无需管理员）
+
+            1. **先关闭所有 Word 窗口**
+            2. 下载下方 `OfficePictureViewer.zip`，解压到任意目录
+            3. 打开 PowerShell（开始菜单搜索 "Windows PowerShell"），执行（路径换成你的解压目录）：
+
+            ```powershell
+            powershell -ExecutionPolicy Bypass -File "C:\解压目录\install.ps1"
+            ```
+
+            > 中文版 Windows 默认执行策略会拦截未签名脚本，直接运行 `.\install.ps1` 会报"未对文件进行数字签名"，必须带 `-ExecutionPolicy Bypass`。
+
+            4. 重启 Word，双击文档中的图片、或选中图片右键「查看原图」
+
+            ## 卸载（无需管理员）
+
+            1. 先关闭所有 Word 窗口
+            2. 运行（路径换成你的解压目录）：
+
+            ```powershell
+            powershell -ExecutionPolicy Bypass -File "C:\解压目录\uninstall.ps1"
+            ```
+
+            3. 脚本自动清理：Word 加载项注册、COM 注册、`%LOCALAPPDATA%\OfficePictureViewer` 部署目录（含损坏文件自愈）
+
+            ## 系统要求
+
+            - Windows 10/11，.NET Framework 4.8（系统自带）
+            - 桌面版 Word（Microsoft 365 或 2016+；不支持 Office Online / Mac 版）
+            - 仅支持 OOXML 格式（.docx/.docm）直读原始字节；旧格式 .doc 自动走高清渲染回退
+            - v3.0 起不支持 Excel / PowerPoint
+
+            ## 常见问题
+
+            - **双击无反应**：排障日志见 `%LOCALAPPDATA%\OfficePictureViewer\log.txt`
+            - **Word 提示"加载项出现问题"**：重新运行 install.ps1（自动清除 Office 禁用记录）
+            - **图片显示"渲染回退"**：文档未保存为 OOXML 或为链接图片，此时显示高清渲染而非原始字节
+            - **渲染回退图有大片空白**：EMF 矢量渲染保留原图形完整画布，Ctrl+滚轮缩放查看细节
+
+            ---
+            详见 [README](https://github.com/yuwei2004/OfficePictureViewer#readme) · 反馈请提 [Issue](https://github.com/yuwei2004/OfficePictureViewer/issues) · MIT License
+          files: OfficePictureViewer.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload artifact (branch builds)
+        uses: actions/upload-artifact@v4
+        with:
+          name: OfficePictureViewer
+          path: OfficePictureViewer.zip

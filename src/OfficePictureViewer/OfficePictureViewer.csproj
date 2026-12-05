@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>OfficePictureViewer</RootNamespace>
+    <AssemblyName>OfficePictureViewer</AssemblyName>
+    <Version>3.1.1</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>3.1.1</FileVersion>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Platforms>AnyCPU;x86</Platforms>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <EnableDefaultItems>true</EnableDefaultItems>
+    <!-- v3.1.1：EmfRenderer 白边裁剪用 LockBits+指针批量扫描像素（GetPixel 逐点读在 10776×957 尺寸下过慢） -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- v3.0 放弃 Excel：宿主与提取器移出编译（文件保留供考古/回滚） -->
+    <Compile Remove="Hosts\ExcelHost.cs" />
+    <Compile Remove="Core\ExcelImageProvider.cs" />
+  </ItemGroup>
+
+  <!-- Office PIA：仅编译期引用，类型全部嵌入本程序集（NoPIA）。 -->
+  <!-- 运行时不加载任何 Microsoft.Office.Interop.*，对 C2R 虚拟 GAC / GAC 缺失 / PIA 版本差异全部免疫。 -->
+  <!-- ExcludeAssets=compile;runtime 防止与下方显式 Reference 双重引用；GeneratePathProperty 生成 $(Pkg...) 路径 -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Office.Interop.Word" Version="15.0.4797.1004" GeneratePathProperty="true" ExcludeAssets="compile;runtime" />
+    <Reference Include="Microsoft.Office.Interop.Word">
+      <HintPath>$(PkgMicrosoft_Office_Interop_Word)\lib\net20\Microsoft.Office.Interop.Word.dll</HintPath>
+      <EmbedInteropTypes>true</EmbedInteropTypes>
+      <Private>false</Private>
+    </Reference>
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.1.0" />
+    <PackageReference Include="Microsoft.CSharp" Version="4.7.0" />
+  </ItemGroup>
+
+  <!-- .NET Framework 4.8 目标包 -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
+  </ItemGroup>
+
+  <!-- WPF + WinForms（文件夹选择对话框）+ System.Drawing（net48 SDK 风格工程需显式引用） -->
+  <ItemGroup>
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+
+</Project>
