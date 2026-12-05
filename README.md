@@ -8,7 +8,7 @@
 [![Build](https://img.shields.io/github/actions/workflow/status/yuwei2004/OfficePictureViewer/ci.yml?style=flat-square&label=%E6%9E%84%E5%BB%BA&color=brightgreen)](https://github.com/yuwei2004/OfficePictureViewer/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/yuwei2004/OfficePictureViewer?style=flat-square&label=%E5%8D%8F%E8%AE%AE&color=orange)](LICENSE)
 [![Platform](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20Word-blueviolet?style=flat-square)](#%E7%B3%BB%E7%BB%9F%E8%A6%81%E6%B1%82)
-[!.NET](https://img.shields.io/badge/.NET-4.8-purple?style=flat-square)
+[![.NET](https://img.shields.io/badge/.NET-4.8-purple?style=flat-square)](#%E7%B3%BB%E7%BB%9F%E8%A6%81%E6%B1%82)
 
 [下载最新版](https://github.com/yuwei2004/OfficePictureViewer/releases/latest) · [安装说明](#安装无需管理员) · [常见问题](#常见问题)
 
